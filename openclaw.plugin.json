@@ -1,0 +1,130 @@
+{
+  "id": "counterparts",
+  "name": "Counterparts",
+  "description": "A memory your agent keeps in its own words, on your own computer. Runs the local Counterparts server; no account and no key.",
+  "kind": "memory",
+  "categories": [
+    "memory"
+  ],
+  "homepage": "https://counterparts.ai",
+  "privacyPolicyUrl": "https://counterparts.ai/privacy/",
+  "activation": {
+    "onStartup": true
+  },
+  "contracts": {
+    "conversationAccess": [
+      "read"
+    ],
+    "tools": [
+      "remember",
+      "recall",
+      "delete_memory",
+      "session_end",
+      "self_page",
+      "chapter",
+      "counterparts_status",
+      "meet",
+      "dream",
+      "reflect"
+    ]
+  },
+  "toolMetadata": {
+    "remember": {
+      "sideEffecting": true,
+      "loading": "always"
+    },
+    "recall": {
+      "loading": "always"
+    },
+    "delete_memory": {
+      "sideEffecting": true
+    },
+    "session_end": {
+      "sideEffecting": true
+    },
+    "self_page": {
+      "sideEffecting": true
+    },
+    "chapter": {
+      "sideEffecting": true
+    },
+    "meet": {
+      "sideEffecting": true
+    },
+    "dream": {
+      "sideEffecting": true
+    },
+    "reflect": {
+      "sideEffecting": true
+    }
+  },
+  "uiHints": {
+    "dataDir": {
+      "label": "Memory folder",
+      "placeholder": "~/.counterparts",
+      "help": "Leave empty to use ~/.counterparts, the same memory Claude Code and Hermes use on this computer."
+    },
+    "recallOnMessage": {
+      "label": "Look up memory on each message"
+    },
+    "tools": {
+      "label": "Tools offered",
+      "help": "\"core\" offers only remember, recall, delete_memory, session_end and self_page."
+    },
+    "audience": {
+      "label": "Who the memory is opened for",
+      "help": "\"owner\" (default): only your own direct chats. \"any\": every conversation the agent is in, groups included."
+    },
+    "command": {
+      "label": "Server command",
+      "help": "Only to run a copy of the Counterparts server of your own. Leave empty."
+    }
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "dataDir": {
+        "type": "string"
+      },
+      "recallOnMessage": {
+        "type": "boolean"
+      },
+      "tools": {
+        "type": "string",
+        "enum": [
+          "all",
+          "core"
+        ]
+      },
+      "audience": {
+        "type": "string",
+        "enum": [
+          "owner",
+          "any"
+        ]
+      },
+      "command": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "startTimeoutMs": {
+        "type": "number"
+      },
+      "callTimeoutMs": {
+        "type": "number"
+      },
+      "wakeWaitMs": {
+        "type": "number"
+      },
+      "recallBudgetMs": {
+        "type": "number"
+      },
+      "toolStartWaitMs": {
+        "type": "number"
+      }
+    }
+  }
+}
