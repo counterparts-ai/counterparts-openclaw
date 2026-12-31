@@ -44,6 +44,12 @@ clawhub package publish . --owner counterparts-ai --wait
 no sign-in): **PASS, 0 breakages, 1 warning**. The warning is a missing icon. It writes its
 reports to `reports/`, which git ignores.
 
+The packed upload was checked the same day: `npm pack` gives 11 files, 26 kB (`dist/`, the
+manifest, the README and the licence files), and
+`openclaw plugins install npm-pack:<that .tgz> --force --accept-capabilities` into a
+temporary OpenClaw state loaded it from `dist/index.js` with its 4 hooks and 10 tools and
+selected the memory slot.
+
 After step 5 the release is pending. It stays out of search and install until ClawHub's
 automated security checks pass on that exact upload, and the scan result is shown on the
 public listing. Then people install with:

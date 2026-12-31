@@ -3,14 +3,18 @@
   "name": "Counterparts",
   "description": "A memory your agent keeps in its own words, on your own computer. Runs the local Counterparts server; no account and no key.",
   "kind": "memory",
-  "categories": ["memory"],
+  "categories": [
+    "memory"
+  ],
   "homepage": "https://counterparts.ai",
   "privacyPolicyUrl": "https://counterparts.ai/privacy/",
   "activation": {
     "onStartup": true
   },
   "contracts": {
-    "conversationAccess": ["read"],
+    "conversationAccess": [
+      "read"
+    ],
     "tools": [
       "remember",
       "recall",
@@ -25,14 +29,34 @@
     ]
   },
   "toolMetadata": {
-    "remember": { "sideEffecting": true },
-    "delete_memory": { "sideEffecting": true },
-    "session_end": { "sideEffecting": true },
-    "self_page": { "sideEffecting": true },
-    "chapter": { "sideEffecting": true },
-    "meet": { "sideEffecting": true },
-    "dream": { "sideEffecting": true },
-    "reflect": { "sideEffecting": true }
+    "remember": {
+      "sideEffecting": true,
+      "loading": "always"
+    },
+    "recall": {
+      "loading": "always"
+    },
+    "delete_memory": {
+      "sideEffecting": true
+    },
+    "session_end": {
+      "sideEffecting": true
+    },
+    "self_page": {
+      "sideEffecting": true
+    },
+    "chapter": {
+      "sideEffecting": true
+    },
+    "meet": {
+      "sideEffecting": true
+    },
+    "dream": {
+      "sideEffecting": true
+    },
+    "reflect": {
+      "sideEffecting": true
+    }
   },
   "uiHints": {
     "dataDir": {
@@ -60,16 +84,47 @@
     "type": "object",
     "additionalProperties": false,
     "properties": {
-      "dataDir": { "type": "string" },
-      "recallOnMessage": { "type": "boolean" },
-      "tools": { "type": "string", "enum": ["all", "core"] },
-      "audience": { "type": "string", "enum": ["owner", "any"] },
-      "command": { "type": "array", "items": { "type": "string" } },
-      "startTimeoutMs": { "type": "number" },
-      "callTimeoutMs": { "type": "number" },
-      "wakeWaitMs": { "type": "number" },
-      "recallBudgetMs": { "type": "number" },
-      "toolStartWaitMs": { "type": "number" }
+      "dataDir": {
+        "type": "string"
+      },
+      "recallOnMessage": {
+        "type": "boolean"
+      },
+      "tools": {
+        "type": "string",
+        "enum": [
+          "all",
+          "core"
+        ]
+      },
+      "audience": {
+        "type": "string",
+        "enum": [
+          "owner",
+          "any"
+        ]
+      },
+      "command": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "startTimeoutMs": {
+        "type": "number"
+      },
+      "callTimeoutMs": {
+        "type": "number"
+      },
+      "wakeWaitMs": {
+        "type": "number"
+      },
+      "recallBudgetMs": {
+        "type": "number"
+      },
+      "toolStartWaitMs": {
+        "type": "number"
+      }
     }
   }
 }

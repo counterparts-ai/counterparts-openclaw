@@ -12,6 +12,7 @@ without a network.
 ## What you need
 
 - OpenClaw 2026.12.25 or later.
+- `git`, for the install line below.
 - Nothing else. OpenClaw runs on Node 24, which is new enough to run Counterparts too.
 
 ## Install
@@ -20,6 +21,10 @@ without a network.
 openclaw plugins install git:github.com/counterparts-ai/counterparts-openclaw
 openclaw gateway restart
 ```
+
+> **Until this plugin is on the `main` branch** (it is in pull request #1), put
+> `@feat/memory-plugin` on the end of the address:
+> `openclaw plugins install git:github.com/counterparts-ai/counterparts-openclaw@feat/memory-plugin`
 
 The first line asks you to review what the plugin may do, and then puts it in the memory
 slot (`plugins.slots.memory`). OpenClaw does that; the plugin never edits your settings.
@@ -94,7 +99,10 @@ It should answer from memory. If it does not, run `openclaw memory status`.
 
 The model sees the server's own tool descriptions once the server has started; the plugin
 keeps a copy in OpenClaw's state folder (`counterparts/tools.json`) for the next start.
-Before that it gets short descriptions.
+Before that it gets short descriptions. OpenClaw shows a model only some tools in full and
+lets it look the rest up by name. The plugin asks for `remember` and `recall` to be shown
+in full; OpenClaw has a size limit for that, and with the server's descriptions `remember`
+fits and `recall` is looked up. (Recall for each message happens without the model asking.)
 
 ## What is stored, and where
 
@@ -163,6 +171,11 @@ the plugin or the skill, not both.
 scripts/test.sh          # builds, then the unit tests, with a fake server
 scripts/test.sh --real   # also: real OpenClaw and a real Counterparts server, on a temporary folder
 ```
+
+`--real` needs Node 24.16 or later (`OPENCLAW_NODE=/path/to/node` if that is not your
+`node`). It downloads OpenClaw into `.real-path/` the first time, about 650 MB; to use a
+copy you already have, set `OPENCLAW_PACKAGE=/path/to/node_modules/openclaw`. With
+`REAL_PATH_PINNED=1` it ignores an installed Counterparts and takes the pinned download.
 
 Every test makes its own temporary home and memory folder and removes them. A guard in the
 launcher refuses to start a server on `~/.counterparts` while the tests run. The real-path

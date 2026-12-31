@@ -149,6 +149,10 @@ test("the save before compaction: in the conversation's session, with no new wak
   await got.tool("remember", flush, { text: FACT });
   assert.equal(h.calls().at(-1).arguments.session, live);
   assert.equal(h.calls().filter((c) => c.name === "wake").length, 1);
+  // A run that does not name the conversation it came from: saved with no session, and no wake.
+  await got.tool("remember", { ...OWNER, sessionId: "flush-10", sessionKey: "agent:main:flush-10", memoryFlush: { flushId: "f2" } }, { text: FACT });
+  assert.equal("session" in h.calls().at(-1).arguments, false);
+  assert.equal(h.calls().filter((c) => c.name === "wake").length, 1);
   // OpenClaw counts a tool that returns as a save that happened, so a failed one must throw.
   const broken = load(t, h, { command: [`${h.tmp}/no-such-program`] });
   await assert.rejects(broken.tool("remember", flush, { text: FACT }), /not reachable/);

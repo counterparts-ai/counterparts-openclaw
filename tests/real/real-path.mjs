@@ -64,7 +64,8 @@ const configPath = path.join(dirs.state, "openclaw.json");
 
 // Where a `counterparts-mcp` and a bun are, if this computer has them. Only their folders go
 // on PATH. With none, the plugin downloads the pinned package with npx (into the temporary home).
-const extra = ["counterparts-mcp", "bun"]
+// REAL_PATH_PINNED=1 leaves them off, so the runs take the pinned download whatever is installed.
+const extra = (process.env.REAL_PATH_PINNED ? [] : ["counterparts-mcp", "bun"])
   .map((name) => (process.env.PATH || "").split(path.delimiter).find((dir) => dir && fs.existsSync(path.join(dir, name))))
   .filter(Boolean);
 
@@ -203,7 +204,7 @@ try {
   // The tool list is the running server's own, kept for the next run.
   const cache = JSON.parse(fs.readFileSync(path.join(dirs.state, "counterparts", "tools.json"), "utf8"));
   assert.ok(cache.tools.some((t) => t.name === "remember") && cache.version, "the server's tool list was cached");
-  say(`--- session one: wake ${sessionOne}, remember stored ${memoryId} (counterparts ${cache.version}) ---`);
+  say(`--- session one: wake ${sessionOne}, remember stored ${memoryId} (counterparts ${cache.version}, ${extra.some((dir) => fs.existsSync(path.join(dir, "counterparts-mcp"))) ? "the copy on PATH" : "the pinned package, by npx"}) ---`);
 
   // -- 4. Session two: a new session recalls it -------------------------------------------------
   const mark = model.requests.length;
@@ -216,9 +217,27 @@ try {
   assert.match(asked, /Counterparts: recalled for this message/, "recall ran for the message");
   assert.match(asked, /Quillon/, "and found the fact from session one");
   assert.ok(asked.includes(memoryId), "by the id it was stored under");
+  // What the model is shown: `remember` with its full definition, and by now (the list was
+  // kept by session one) in the running server's own words, with no `session` to fill in.
   const described = JSON.stringify(twoRequest.body.tools ?? []);
+  const shown = (twoRequest.body.tools ?? []).map((t) => t.function ?? t).find((t) => t.name === "remember");
+  assert.ok(shown, "remember is in the model's tool list, not only findable by search");
+  assert.equal(shown.description, cache.tools.find((t) => t.name === "remember").description, "with the server's own description");
+  assert.ok(shown.description.length > 500);
+  assert.equal("session" in (shown.parameters?.properties ?? {}), false);
   say(`--- session two: wake ${sessionTwo}, recalled "${/[^\n]*Quillon[^\n]*/.exec(asked)[0].trim().slice(0, 90)}" ---`);
   say(`    tool definitions sent to the model: ${described.length} characters`);
+
+  // -- 4b. A turn OpenClaw itself calls the owner's (`agent exec`): the memory is opened ----------
+  const execAt = model.requests.length;
+  const exec = await openclaw(["agent", "exec", "What is the lighthouse keeper's parrot called?", "--json", "--state-dir", dirs.state, "--cwd", dirs.workspace]);
+  assert.equal(exec.code, 0, exec.stdout.slice(-1500) + exec.stderr.slice(-3000));
+  const execRequest = model.requests[execAt];
+  assert.ok(execRequest, "the model was asked");
+  assert.ok(!/memory audience unavailable/.test(exec.stderr), "OpenClaw placed this turn: it is the owner's");
+  assert.ok(wokenSession(systemOf(execRequest)), "the wake reached the model on an owner-private turn");
+  assert.match(lastUserOf(execRequest), /Quillon/);
+  say("--- agent exec (OpenClaw says: the owner's own turn): wake and recall reached the model ---");
 
   // -- 5. A session quiet past the server's four hours, inside one run --------------------------
   const at = model.requests.length;
@@ -235,7 +254,7 @@ try {
   const late = results[1];
   assert.ok(!/session-not-live|session-unknown|"error"/.test(late), `session_end went through after a second wake: ${late.slice(0, 300)}`);
   assert.match(late, /"deposited":\s*1/);
-  const after = sessionFiles().filter((id) => ![sessionOne, sessionTwo, sessionThree].includes(id));
+  const after = sessionFiles().filter((id) => ![sessionOne, sessionTwo, sessionThree, wokenSession(systemOf(execRequest))].includes(id));
   assert.equal(after.length, 1, "the plugin woke once more, and only once");
   assert.ok(late.includes(after[0]), "and the hand-back went to the new session");
   say(`--- long quiet: ${sessionThree} backdated 5 h, session_end refused once, woke ${after[0]}, handed back ---`);

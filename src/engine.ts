@@ -99,6 +99,7 @@ export const GUIDANCE = [
   "- `session_end`: hand back what mattered before the conversation ends or when you are asked to wrap up, and leave a handoff if work is unfinished.",
   "- `delete_memory`: only when the person asks you to delete a memory.",
   "- `self_page`: your own page, what holds true about you over time.",
+  "Some of these may be listed by name only. They are all there: look one up when you need it.",
 ];
 
 export type Options = {
