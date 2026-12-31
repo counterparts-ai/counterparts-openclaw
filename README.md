@@ -93,7 +93,8 @@ the agent remembers nothing" below.
   and after about three and a half quiet hours, so the model gets the morning's wake and
   its saves stay tied to a live session.
 - **Before OpenClaw compresses a long conversation** it gives the model a silent turn to
-  save what is not saved yet. The plugin tells OpenClaw to use `remember` for that.
+  save what is not saved yet. The plugin tells OpenClaw to use `remember` for that. In a
+  group that turn still runs, and `remember` refuses there, so nothing is saved.
 - **Only your own chats.** The plugin opens your memory only on a turn OpenClaw itself
   marks as the owner's own: a direct message from you, or `openclaw agent exec`. In a
   group chat, or when someone else messages your agent, it adds nothing and its tools
@@ -115,9 +116,8 @@ openclaw config set session.dmScope "per-channel-peer"
 
 - `openclaw agent exec "..."` is your own turn, and gets the wake and the recall. It uses
   OpenClaw's `coding` tool profile, which leaves plugin tools out, so the model cannot
-  save there unless you add them: put `tools.alsoAllow: ["counterparts"]` in your config
-  (`openclaw config set tools.alsoAllow '["counterparts"]'`), or for one run add
-  `--config-override '{"tools":{"alsoAllow":["counterparts"]}}'`.
+  save there unless you add them:
+  `openclaw config set tools.alsoAllow '["counterparts"]'`.
 - `openclaw agent --session-id <id>` (with or without `--local`) gets **no memory**:
   OpenClaw gives such a session no chat type, so it cannot say whose it is. To work from
   the command line in a session with memory, make the session first
@@ -145,9 +145,10 @@ recall, and the tools answer that this is the owner's private memory.
    the Gateway's `agent` method. Send a message in a normal chat, or make the session
    with `sessions.create` (see "From the command line"). For older dashboard chats,
    OpenClaw's own fix is `openclaw doctor --fix`.
-3. No such line, and you are in a direct message: OpenClaw sees you as another sender,
-   not the owner. Check that the account you write from is the one your OpenClaw setup
-   names as the owner of that channel.
+3. No such line, and you are in a direct message: OpenClaw takes you for another sender,
+   not the owner, and logs nothing about it. The owner is who `commands.ownerAllowFrom`
+   names. See what it holds with `openclaw config get commands.ownerAllowFrom`, and add
+   the id you write from, in the channel's own form (for example `telegram:123456789`).
 4. A group, channel or thread is never the owner's own chat. That is the default working
    as meant.
 

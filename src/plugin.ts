@@ -163,13 +163,14 @@ export function register(api: PluginApi, deps: Deps = {}): void {
           description: schema.description,
           parameters: schema.parameters,
           async execute(_toolCallId, params) {
-            if (!allowed(ctx, audienceSetting, deps)) {
-              // The save before compaction counts a tool that returns as a save that happened.
-              if (ctx.memoryFlush) throw new Error(PRIVATE);
-              return toolResult(JSON.stringify({ error: PRIVATE }));
-            }
-            // The audience can be withdrawn while a run goes on (a reset, a reassigned session).
-            if (audienceSetting !== "any") ctx.assertMemoryAudienceCurrent?.();
+            if (!allowed(ctx, audienceSetting, deps)) return toolResult(JSON.stringify({ error: PRIVATE }));
+            // The run can be superseded and the audience withdrawn (a reset, a reassigned
+            // session) while it goes on: checked before the call, and again before the answer.
+            const current = () => {
+              ctx.assertInvocationCurrent?.();
+              if (audienceSetting !== "any") ctx.assertMemoryAudienceCurrent?.();
+            };
+            current();
             engine.open();
             const detached = Boolean(ctx.memoryFlush);
             let key = keyOf(ctx);
@@ -183,6 +184,7 @@ export function register(api: PluginApi, deps: Deps = {}): void {
               seen(ctx);
             }
             const answer = await engine.callTool(name, params, key, { detached });
+            current();
             // The save before compaction counts a tool that returns as a save that happened.
             if (detached && answer.isError) throw new Error(answer.text);
             return toolResult(answer.text, answer.structured ?? {});
@@ -233,7 +235,8 @@ export function register(api: PluginApi, deps: Deps = {}): void {
           status: "ready",
           message:
             `Starts with the first message of a session: ${launch.describe(rt)}. ` +
-            "It is used only in chats OpenClaw recognises as yours: if the agent remembers nothing, look for `memory_audience_denied` in the Gateway log.",
+            "It is used only in chats OpenClaw recognises as the owner's: if the agent remembers nothing in your own direct chat, " +
+                "check that your sender id is in `commands.ownerAllowFrom`, and look for `memory_audience_denied` in the Gateway log.",
         };
       },
       async close() {

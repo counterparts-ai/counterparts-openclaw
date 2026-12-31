@@ -78,14 +78,14 @@ test("an audience withdrawn during a run stops the tool before any effect", asyn
   assert.equal(h.starts(), 0);
 });
 
-test("the save before compaction in a group: the refusal is an error, not a save that happened", async (t) => {
+test("an audience withdrawn while the call was out: the answer is not released", async (t) => {
   const h = hermetic(t);
   const got = load(t, h);
-  await assert.rejects(
-    got.tool("remember", { ...GROUP, sessionId: "flush-g", sessionKey: "agent:main:flush-g", memoryFlush: { flushId: "f1" } }, { text: FACT }),
-    /owner's private memory/,
-  );
-  assert.equal(h.starts(), 0);
+  let checks = 0;
+  const ctx = { ...OWNER, sessionId: "s1", assertMemoryAudienceCurrent() { if (++checks > 1) throw new Error("audience revoked"); } };
+  await assert.rejects(got.tool("recall", ctx, { question: "parrot" }), /audience revoked/);
+  const superseded = { ...OWNER, sessionId: "s2", assertInvocationCurrent() { throw new Error("superseded"); } };
+  await assert.rejects(got.tool("remember", superseded, { text: FACT }), /superseded/);
 });
 
 test("what is registered: four hooks, ten tools, the memory capability, one service", (t) => {
