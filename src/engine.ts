@@ -23,6 +23,8 @@ export const CORE_TOOLS = ["remember", "recall", "delete_memory", "session_end",
 export const SERVER_TOOL: Record<string, string> = { delete_memory: "remember", counterparts_status: "status" };
 // Plugin tools that are always described here: the server has no tool of that shape.
 const OWN_SHAPE = new Set(["delete_memory"]);
+// Plugin tools that keep the plugin's short description, with the server's arguments.
+const SHORT_DESCRIPTION = new Set(["recall"]);
 // A session the server no longer takes: quiet for hours, or let go.
 const SESSION_GONE = new Set(["session-not-live", "session-unknown"]);
 // The server lets a session go after four quiet hours; wake again a little before that.
@@ -178,7 +180,10 @@ export function schemasFromServer(listed: McpTool[], mode: "all" | "core" = "all
       params.required = params.required.filter((name) => name !== "session");
       if (!(params.required as unknown[]).length) delete params.required;
     }
-    return { name: fallback.name, description: typeof live.description === "string" && live.description ? live.description : fallback.description, parameters: params };
+    // `recall` keeps the short description: with the server's long one it no longer fits
+    // OpenClaw's budget for tools shown in full, and a model that cannot see recall has no memory.
+    const own = SHORT_DESCRIPTION.has(fallback.name) || typeof live.description !== "string" || !live.description;
+    return { name: fallback.name, description: own ? fallback.description : (live.description as string), parameters: params };
   });
 }
 

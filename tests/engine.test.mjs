@@ -302,6 +302,9 @@ test("the tool list: short descriptions first, then the server's own, kept for t
   assert.equal("required" in sessionEnd.parameters, false);
   assert.ok(live.find((tool) => tool.name === "delete_memory").description.length < 200, "always the plugin's own");
   assert.ok(live.find((tool) => tool.name === "counterparts_status").description.length > 500, "the server's `status`");
+  const recall = live.find((tool) => tool.name === "recall");
+  assert.ok(recall.description.length < 200, "recall keeps the short one, so OpenClaw can keep it in the model's list");
+  assert.ok("question" in recall.parameters.properties && !("session" in recall.parameters.properties), "with the server's arguments");
   assert.equal(live.some((tool) => tool.name === "wake"), false);
   await engine.shutdown();
 

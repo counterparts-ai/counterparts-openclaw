@@ -69,11 +69,14 @@ server a session would start. If it cannot run, the Health line says why and wha
 
 ## Check it works (one minute)
 
+Do this in a direct message with your agent, from your own account.
+
 1. Tell your agent a fact: "Remember that my boat is called Quillon."
 2. Start a new session: send `/new`.
 3. Ask: "What is my boat called?"
 
-It should answer from memory. If it does not, run `openclaw memory status`.
+It should answer from memory. If it does not, run `openclaw memory status`, then see "If
+the agent remembers nothing" below.
 
 ## What happens in a session
 
@@ -91,18 +94,62 @@ It should answer from memory. If it does not, run `openclaw memory status`.
   its saves stay tied to a live session.
 - **Before OpenClaw compresses a long conversation** it gives the model a silent turn to
   save what is not saved yet. The plugin tells OpenClaw to use `remember` for that.
-- **Only your own chats.** Your memory is opened when you are the one talking to your
-  agent. In a group chat, or when someone else messages your agent, the plugin adds
-  nothing and its tools refuse. You can change that (see `audience` below).
-- **`openclaw agent --local`** starts a new OpenClaw process for each message, so each
-  message is a new Counterparts session there. The memory itself is the same.
+- **Only your own chats.** The plugin opens your memory only on a turn OpenClaw itself
+  marks as the owner's own: a direct message from you, or `openclaw agent exec`. In a
+  group chat, or when someone else messages your agent, it adds nothing and its tools
+  refuse. The same goes for any turn OpenClaw cannot place: a webhook, the Gateway's
+  `agent` method, a session made with `openclaw agent --session-id`. The plugin never
+  guesses. You can change that (see `audience` below).
+
+**That is not the whole of your privacy: check `session.dmScope`.** With OpenClaw's
+default, `dmScope: main`, every direct message to your agent, from anyone, goes into one
+session. What the agent recalled for you is then in that session's history, and the next
+person who writes can be answered from it. The plugin cannot prevent that; the setting
+can. Give each sender their own session:
+
+```
+openclaw config set session.dmScope "per-channel-peer"
+```
+
+**From the command line.**
+
+- `openclaw agent exec "..."` is your own turn, and gets the wake and the recall. It uses
+  OpenClaw's `coding` tool profile, which leaves plugin tools out, so the model cannot
+  save there unless you add them: put `tools.alsoAllow: ["counterparts"]` in your config
+  (`openclaw config set tools.alsoAllow '["counterparts"]'`), or for one run add
+  `--config-override '{"tools":{"alsoAllow":["counterparts"]}}'`.
+- `openclaw agent --session-id <id>` (with or without `--local`) gets **no memory**:
+  OpenClaw gives such a session no chat type, so it cannot say whose it is. To work from
+  the command line in a session with memory, make the session first
+  (`openclaw gateway call sessions.create --params '{"agentId":"main"}'`) and pass the
+  `key` it returns to `openclaw agent --session-key`.
+- Each `agent exec` is a new OpenClaw process, so each is a new Counterparts session. The
+  memory itself is the same.
 
 The model sees the server's own tool descriptions once the server has started; the plugin
 keeps a copy in OpenClaw's state folder (`counterparts/tools.json`) for the next start.
-Before that it gets short descriptions. OpenClaw shows a model only some tools in full and
-lets it look the rest up by name. The plugin asks for `remember` and `recall` to be shown
-in full; OpenClaw has a size limit for that, and with the server's descriptions `remember`
-fits and `recall` is looked up. (Recall for each message happens without the model asking.)
+Before that it gets short descriptions. OpenClaw shows a model only some tools in full
+and lets it look the rest up by name. The plugin asks for `remember` and `recall` to be
+shown in full. OpenClaw has a size limit for that, so `recall` keeps the plugin's short
+description (with the server's arguments) and both fit.
+
+## If the agent remembers nothing
+
+`openclaw memory status` says whether the server can run. It cannot say whether OpenClaw
+takes your chat for yours, and if it does not, the memory is quietly off: no wake, no
+recall, and the tools answer that this is the owner's private memory.
+
+1. Look in the Gateway log (`openclaw logs --follow`) for `memory_audience_denied`. Each
+   line names the session and the reason.
+2. `has no durable chat type`: the session was made by `openclaw agent --session-id` or
+   the Gateway's `agent` method. Send a message in a normal chat, or make the session
+   with `sessions.create` (see "From the command line"). For older dashboard chats,
+   OpenClaw's own fix is `openclaw doctor --fix`.
+3. No such line, and you are in a direct message: OpenClaw sees you as another sender,
+   not the owner. Check that the account you write from is the one your OpenClaw setup
+   names as the owner of that channel.
+4. A group, channel or thread is never the owner's own chat. That is the default working
+   as meant.
 
 ## What is stored, and where
 
@@ -144,7 +191,7 @@ Other settings in the same place, all optional:
 |---|---|
 | `recallOnMessage` | `false` turns off the lookup on each message. The model can still call `recall`. |
 | `tools` | `"core"` offers only `remember`, `recall`, `delete_memory`, `session_end` and `self_page`. |
-| `audience` | `"any"` opens the memory in every conversation your agent is in, groups included. The default, `"owner"`, is your own chats only. |
+| `audience` | The default, `"owner"`, is your own chats only. `"any"` opens the memory in every conversation your agent is in, groups included: **anyone in those chats can read your memory, add to it and delete from it, by asking the agent.** Set it only where everyone who can reach the agent is someone you would hand the memory to. |
 | `command` | The command that starts the server, as a list, if you want to run a copy of your own. |
 
 ## Remove it

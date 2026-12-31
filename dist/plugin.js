@@ -13,7 +13,8 @@ import { Engine, GUIDANCE, TOOL_NAMES, optionsFrom, recallEntries, textOf } from
 import * as launch from "./launch.js";
 export const ID = "counterparts";
 export const VERSION = "0.1.0";
-const PRIVATE = "Counterparts is the owner's private memory, and it is not opened in this conversation (a group, or a chat with someone else).";
+const PRIVATE = "Counterparts is the owner's private memory. It is opened only on a turn OpenClaw recognises as the owner's own, and this is not one " +
+    "(a group, a chat with someone else, or a turn OpenClaw could not place).";
 const LABELS = {
     remember: "Remember",
     recall: "Recall",
@@ -54,15 +55,10 @@ export function allowed(ctx, audienceSetting, deps = {}) {
         return false;
     if (audienceSetting === "any")
         return true;
-    const audience = ctx.memoryAudience;
-    if (audience?.kind === "owner-private")
-        return true;
-    if (audience?.kind === "conversation")
-        return false;
-    // OpenClaw could not say whose turn this is. A local run has no sender; a channel turn has one.
-    if (ctx.senderIsOwner === false)
-        return false;
-    return !(ctx.senderId || ctx.chatId || ctx.requesterSenderId);
+    // Only an audience OpenClaw itself granted opens the memory. A turn it did not place (a
+    // webhook, the Gateway `agent` method, a session with no chat type) gets nothing: OpenClaw
+    // says not to infer the owner from sender fields or session keys, so nothing is inferred.
+    return ctx.memoryAudience?.kind === "owner-private";
 }
 function safeIncognito(sessionKey, deps) {
     try {
@@ -142,14 +138,22 @@ export function register(api, deps = {}) {
                 description: schema.description,
                 parameters: schema.parameters,
                 async execute(_toolCallId, params) {
-                    if (!allowed(ctx, audienceSetting, deps))
+                    if (!allowed(ctx, audienceSetting, deps)) {
+                        // The save before compaction counts a tool that returns as a save that happened.
+                        if (ctx.memoryFlush)
+                            throw new Error(PRIVATE);
                         return toolResult(JSON.stringify({ error: PRIVATE }));
+                    }
+                    // The audience can be withdrawn while a run goes on (a reset, a reassigned session).
+                    if (audienceSetting !== "any")
+                        ctx.assertMemoryAudienceCurrent?.();
                     engine.open();
                     const detached = Boolean(ctx.memoryFlush);
                     let key = keyOf(ctx);
                     if (detached) {
                         // The save before compaction runs in a session of its own: use the
-                        // conversation's session if it has one, and wake nothing for it.
+                        // conversation's session if it has one, and wake nothing for it. Only a run a
+                        // plugin started names its source (`backgroundRun`); OpenClaw's own does not.
                         const source = latest.get(ctx.backgroundRun?.sourceSessionKey ?? ctx.sessionKey ?? "");
                         if (engine.sessionOf(key) === null && source)
                             key = source;
@@ -207,7 +211,11 @@ export function register(api, deps = {}) {
                 if (health.status !== "degraded" || engine.options.command)
                     return health;
                 const rt = launch.runtime();
-                return { status: "ready", message: `Starts with the first message of a session: ${launch.describe(rt)}.` };
+                return {
+                    status: "ready",
+                    message: `Starts with the first message of a session: ${launch.describe(rt)}. ` +
+                        "It is used only in chats OpenClaw recognises as yours: if the agent remembers nothing, look for `memory_audience_denied` in the Gateway log.",
+                };
             },
             async close() {
                 // nothing held per caller
@@ -227,15 +235,12 @@ export function register(api, deps = {}) {
     });
     // -- sessions and the server's life ---------------------------------------------------
     api.on("session_start", (event, ctx) => {
-        // The server starts here, in the background. The wake waits for the first message.
+        // Nothing starts here: this hook is not told whose session it is. The server starts with
+        // the Gateway (the service below) or with the owner's first message.
         if (event.resumedFrom)
             engine.carry(event.resumedFrom, event.sessionId);
         if (event.sessionKey ?? ctx.sessionKey)
             latest.set((event.sessionKey ?? ctx.sessionKey), event.sessionId);
-        if (allowed({ ...ctx, sessionKey: event.sessionKey ?? ctx.sessionKey }, audienceSetting, deps)) {
-            engine.open();
-            engine.warm();
-        }
     });
     api.on("session_end", (event) => {
         // No model here, so nothing is handed back from this hook: the model hands back itself,

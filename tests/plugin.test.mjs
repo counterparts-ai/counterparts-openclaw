@@ -36,16 +36,56 @@ function load(t, h, config = {}) {
   return got;
 }
 
-test("who the memory is opened for", () => {
+test("who the memory is opened for: only a turn OpenClaw itself says is the owner's", () => {
   assert.equal(allowed({ ...OWNER }, undefined), true);
   assert.equal(allowed({ ...GROUP }, undefined), false, "a group, or a chat with someone else");
-  assert.equal(allowed({}, undefined), true, "a local run: OpenClaw names no audience and no sender");
-  assert.equal(allowed({ senderId: "someone" }, undefined), false, "a channel turn OpenClaw could not place");
-  assert.equal(allowed({ chatId: "a-chat" }, undefined), false);
-  assert.equal(allowed({ senderIsOwner: false }, undefined), false);
+  // What a tool really receives when OpenClaw did not place the turn. None of these says who
+  // is asking, so none opens the memory: nothing is inferred from what is missing.
+  const unplaced = {
+    "a local run on a session with no chat type": { agentId: "main", sessionKey: "agent:main:explicit:x", sessionId: "x", senderIsOwner: true },
+    "a webhook turn": { agentId: "main", sessionKey: "agent:main:hook:deploys", sessionId: "h1", messageChannel: "webhook" },
+    "the Gateway agent method": { agentId: "main", sessionKey: "agent:main:main", sessionId: "g1", runId: "r1" },
+    "a child whose lineage went stale": { agentId: "main", sessionKey: "agent:main:subagent:7", sessionId: "c1", senderIsOwner: true },
+    "nothing at all": {},
+  };
+  for (const [what, ctx] of Object.entries(unplaced)) assert.equal(allowed(ctx, undefined), false, what);
   assert.equal(allowed({ ...GROUP }, "any"), true, "the person opened it for every conversation");
   const deps = { isIncognito: (key) => key === "incognito-1" };
   assert.equal(allowed({ ...OWNER, sessionKey: "incognito-1" }, "any", deps), false, "an incognito session never");
+});
+
+test("an unplaced turn: the tools refuse without a call, a wake or a server", async (t) => {
+  const h = hermetic(t);
+  const got = load(t, h);
+  for (const ctx of [
+    { agentId: "main", sessionKey: "agent:main:hook:deploys", sessionId: "h1", messageChannel: "webhook" },
+    { agentId: "main", sessionKey: "agent:main:main", sessionId: "g1", runId: "r1", senderIsOwner: true },
+  ]) {
+    for (const name of ["remember", "recall", "delete_memory"]) {
+      const answer = await got.tool(name, ctx, { text: FACT, question: "parrot", id: "mem_0001" });
+      assert.match(answer.content[0].text, /owner's private memory/);
+    }
+    assert.equal(await got.turn({ ...ctx, trigger: "user" }, "What is the parrot called?", "m1"), undefined);
+  }
+  assert.equal(h.starts(), 0);
+});
+
+test("an audience withdrawn during a run stops the tool before any effect", async (t) => {
+  const h = hermetic(t);
+  const got = load(t, h);
+  const ctx = { ...OWNER, sessionId: "s1", assertMemoryAudienceCurrent() { throw new Error("audience revoked"); } };
+  await assert.rejects(got.tool("remember", ctx, { text: FACT }), /audience revoked/);
+  assert.equal(h.starts(), 0);
+});
+
+test("the save before compaction in a group: the refusal is an error, not a save that happened", async (t) => {
+  const h = hermetic(t);
+  const got = load(t, h);
+  await assert.rejects(
+    got.tool("remember", { ...GROUP, sessionId: "flush-g", sessionKey: "agent:main:flush-g", memoryFlush: { flushId: "f1" } }, { text: FACT }),
+    /owner's private memory/,
+  );
+  assert.equal(h.starts(), 0);
 });
 
 test("what is registered: four hooks, ten tools, the memory capability, one service", (t) => {

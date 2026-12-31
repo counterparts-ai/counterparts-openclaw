@@ -106,6 +106,9 @@ function openclaw(args, { timeoutMs = 240_000 } = {}) {
   });
 }
 
+// One turn OpenClaw itself places as the owner's (`agent exec`), on this test's state folder.
+const ownerTurn = (message) => openclaw(["agent", "exec", message, "--json", "--state-dir", dirs.state, "--cwd", dirs.workspace]);
+
 function jsonOf(run, what) {
   assert.equal(run.code, 0, `${what} failed:\n${run.stdout.slice(-2000)}\n${run.stderr.slice(-3000)}`);
   return JSON.parse(run.stdout.slice(run.stdout.indexOf("{")));
@@ -154,6 +157,8 @@ try {
       agents: { defaults: { model: { primary: "fake/fake-model" } } },
       // The folder is named before the plugin is installed: it never runs without one here.
       plugins: { entries: { counterparts: { config: { dataDir: memory } } } },
+      // `agent exec` defaults to the `coding` tool profile, which leaves plugin tools out.
+      tools: { alsoAllow: ["counterparts"] },
     }),
   );
   const install = await openclaw(["plugins", "install", "--link", REPO, "--force", "--accept-capabilities"]);
@@ -186,7 +191,7 @@ try {
   // -- 3. Session one: the model saves a fact ---------------------------------------------------
   const before = model.requests.length;
   const one = jsonOf(
-    await openclaw(["agent", "--local", "--session-id", "real-path-one", "--json", "--message", "REMEMBER: Invented for a test: the lighthouse keeper's parrot is called Quillon."]),
+    await ownerTurn("REMEMBER: Invented for a test: the lighthouse keeper's parrot is called Quillon."),
     "session one",
   );
   assert.equal(one.payloads.at(-1).text, "Saved.");
@@ -208,7 +213,7 @@ try {
 
   // -- 4. Session two: a new session recalls it -------------------------------------------------
   const mark = model.requests.length;
-  const two = jsonOf(await openclaw(["agent", "--local", "--session-id", "real-path-two", "--json", "--message", "What is the lighthouse keeper's parrot called?"]), "session two");
+  const two = jsonOf(await ownerTurn("What is the lighthouse keeper's parrot called?"), "session two");
   assert.equal(two.payloads.at(-1).text, "ok");
   const twoRequest = model.requests[mark];
   const sessionTwo = wokenSession(systemOf(twoRequest));
@@ -225,24 +230,27 @@ try {
   assert.equal(shown.description, cache.tools.find((t) => t.name === "remember").description, "with the server's own description");
   assert.ok(shown.description.length > 500);
   assert.equal("session" in (shown.parameters?.properties ?? {}), false);
+  const recallShown = (twoRequest.body.tools ?? []).map((t) => t.function ?? t).find((t) => t.name === "recall");
+  assert.ok(recallShown, "recall is in the model's tool list too");
   say(`--- session two: wake ${sessionTwo}, recalled "${/[^\n]*Quillon[^\n]*/.exec(asked)[0].trim().slice(0, 90)}" ---`);
   say(`    tool definitions sent to the model: ${described.length} characters`);
 
-  // -- 4b. A turn OpenClaw itself calls the owner's (`agent exec`): the memory is opened ----------
-  const execAt = model.requests.length;
-  const exec = await openclaw(["agent", "exec", "What is the lighthouse keeper's parrot called?", "--json", "--state-dir", dirs.state, "--cwd", dirs.workspace]);
-  assert.equal(exec.code, 0, exec.stdout.slice(-1500) + exec.stderr.slice(-3000));
-  const execRequest = model.requests[execAt];
-  assert.ok(execRequest, "the model was asked");
-  assert.ok(!/memory audience unavailable/.test(exec.stderr), "OpenClaw placed this turn: it is the owner's");
-  assert.ok(wokenSession(systemOf(execRequest)), "the wake reached the model on an owner-private turn");
-  assert.match(lastUserOf(execRequest), /Quillon/);
-  say("--- agent exec (OpenClaw says: the owner's own turn): wake and recall reached the model ---");
+  // -- 4b. A turn OpenClaw does not place (a session with no chat type): the memory stays shut ---
+  const shutAt = model.requests.length;
+  const shut = await openclaw(["agent", "--local", "--session-id", "real-path-unplaced", "--json", "--message", "REMEMBER: Invented for a test: this must not be saved."]);
+  assert.equal(shut.code, 0, shut.stdout.slice(-1500) + shut.stderr.slice(-3000));
+  assert.match(shut.stderr, /memory audience unavailable/, "OpenClaw itself says it cannot place this turn");
+  const shutRequests = model.requests.slice(shutAt);
+  assert.ok(!/Counterparts: your memory's wake/.test(systemOf(shutRequests[0])), "no wake");
+  assert.ok(!/Counterparts: recalled/.test(lastUserOf(shutRequests[0])), "no recall");
+  assert.match(toolTexts(shutRequests.at(-1)).join("\n"), /owner's private memory/, "and the tool refuses");
+  assert.deepEqual(sessionFiles().sort(), [sessionOne, sessionTwo].sort(), "nothing was woken for it");
+  say("--- a turn OpenClaw could not place: no wake, no recall, remember refused ---");
 
   // -- 5. A session quiet past the server's four hours, inside one run --------------------------
   const at = model.requests.length;
   const three = jsonOf(
-    await openclaw(["agent", "--local", "--session-id", "real-path-three", "--json", "--message", "QUIET: Invented for a test: the keeper oils the lens on Thursdays."]),
+    await ownerTurn("QUIET: Invented for a test: the keeper oils the lens on Thursdays."),
     "the long-quiet run",
   );
   assert.equal(three.payloads.at(-1).text, "Done.");
@@ -254,7 +262,7 @@ try {
   const late = results[1];
   assert.ok(!/session-not-live|session-unknown|"error"/.test(late), `session_end went through after a second wake: ${late.slice(0, 300)}`);
   assert.match(late, /"deposited":\s*1/);
-  const after = sessionFiles().filter((id) => ![sessionOne, sessionTwo, sessionThree, wokenSession(systemOf(execRequest))].includes(id));
+  const after = sessionFiles().filter((id) => ![sessionOne, sessionTwo, sessionThree].includes(id));
   assert.equal(after.length, 1, "the plugin woke once more, and only once");
   assert.ok(late.includes(after[0]), "and the hand-back went to the new session");
   say(`--- long quiet: ${sessionThree} backdated 5 h, session_end refused once, woke ${after[0]}, handed back ---`);

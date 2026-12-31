@@ -19,6 +19,7 @@ export type TurnContext = {
   requesterSenderId?: string;
   senderIsOwner?: boolean;
   memoryAudience?: MemoryAudience;
+  assertMemoryAudienceCurrent?: () => void;
   inputProvenance?: { kind?: string };
   memoryFlush?: { flushId: string };
   backgroundRun?: { sourceSessionKey: string };
