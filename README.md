@@ -22,10 +22,6 @@ openclaw plugins install git:github.com/counterparts-ai/counterparts-openclaw
 openclaw gateway restart
 ```
 
-> **Until this plugin is on the `main` branch** (it is in pull request #1), put
-> `@feat/memory-plugin` on the end of the address:
-> `openclaw plugins install git:github.com/counterparts-ai/counterparts-openclaw@feat/memory-plugin`
-
 The first line asks you to review what the plugin may do, and then puts it in the memory
 slot (`plugins.slots.memory`). OpenClaw does that; the plugin never edits your settings.
 What it asks for:
