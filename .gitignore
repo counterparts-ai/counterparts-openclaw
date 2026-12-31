@@ -1,0 +1,4 @@
+node_modules/
+.real-path/
+*.tgz
+.DS_Store
