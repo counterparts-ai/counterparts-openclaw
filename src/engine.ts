@@ -151,6 +151,7 @@ type Session = {
   waking: Promise<void> | null;
   lastMessageId?: string;
   lastRecall: string;
+  past: Set<string>; // sessions this conversation had before, which the server has let go
 };
 
 export type Prefetch = { wake: string; recall: string; session: string | null };
@@ -214,7 +215,7 @@ export class Engine {
   private session(key: string): Session {
     let sess = this.sessions.get(key);
     if (!sess) {
-      sess = { cp: null, wakeText: "", wokeDay: "", lastUsed: 0, waking: null, lastRecall: "" };
+      sess = { cp: null, wakeText: "", wokeDay: "", lastUsed: 0, waking: null, lastRecall: "", past: new Set() };
       this.sessions.set(key, sess);
     }
     return sess;
@@ -259,6 +260,7 @@ export class Engine {
 
   private drop(sess: Session, used: string | null): void {
     if (used !== null && sess.cp === used) {
+      sess.past.add(used);
       sess.cp = null;
       sess.wakeText = "";
       sess.lastMessageId = undefined;
@@ -405,8 +407,11 @@ export class Engine {
       for (const k of ["id", "undo", "now"]) if (k in args) removal[k] = args[k];
       args = { remove: removal };
     }
-    const ours = !args.session; // a session the model named itself is left alone
     const used = sess.cp;
+    // A session the model named itself is left alone, unless it is this conversation's own
+    // (the wake tells the model its id): then the plugin keeps it current.
+    const ours = !args.session || args.session === used || sess.past.has(String(args.session));
+    if (ours) delete args.session;
     if (ours && used) args.session = used;
     const serverTool = SERVER_TOOL[name] ?? name;
     let result = await this.call(serverTool, args, true);
