@@ -166,7 +166,7 @@ test("the availability check starts no download: it reads files and asks node it
   fs.writeFileSync(path.join(bin, "node"), "#!/bin/sh\necho v22.15.0\n", { mode: 0o755 });
   const rt = launch.runtime(`${bin}:${SYSTEM}`, null);
   assert.equal(launch.unavailableReason(rt), null);
-  assert.match(launch.describe(rt), /none installed; npx downloads counterparts@0\.4\.17 at the first start/);
+  assert.match(launch.describe(rt), /none installed; npx downloads counterparts@0\.4\.18 at the first start/);
   launch.launches({ dataDir: h.memory, baseEnv: { ...process.env, PATH: `${bin}:${SYSTEM}` }, host: null });
   assert.equal(fs.existsSync(mark), false);
 });

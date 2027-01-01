@@ -57,7 +57,7 @@ server a session would start. If it cannot run, the Health line says why and wha
   say), the plugin runs that copy. It must be 0.4.17 or later. An older one is not
   started; the plugin tells you the version it found and how to update.
 - If it is not installed, the first session downloads the npm package `counterparts`,
-  version 0.4.17, and runs it (`npx -y -p counterparts@0.4.17 counterparts-mcp`, or
+  version 0.4.18, and runs it (`npx -y -p counterparts@0.4.18 counterparts-mcp`, or
   `bun x` where there is no npx). It is always that one version, the one this plugin was
   tested with, and never "whatever is newest". That first start can take a minute. The
   session carries on without memory until it is ready, and a memory tool called in that

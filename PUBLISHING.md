@@ -82,7 +82,7 @@ Say these plainly on the listing if asked. All are in the README.
 
 - **It starts a program.** The plugin runs `counterparts-mcp` as a child process
   (`node:child_process`), and when Counterparts is not installed it runs
-  `npx -y -p counterparts@0.4.17 counterparts-mcp` (or `bun x`), which downloads that one
+  `npx -y -p counterparts@0.4.18 counterparts-mcp` (or `bun x`), which downloads that one
   pinned npm package. A scanner may flag the child process or the download.
 - **It reads the conversation.** The manifest declares `contracts.conversationAccess:
   ["read"]`, because the lookup on each message needs the message. The person approves it
